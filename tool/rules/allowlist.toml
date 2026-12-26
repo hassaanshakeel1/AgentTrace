@@ -1,0 +1,83 @@
+# Known harmless items. "artifact" and every regex in "where" must match. Every entry needs a reason.
+# Keep the patterns narrow: check the program that runs, not only a name that an attacker could copy.
+# Task events (4698) carry the task XML in TaskContent. Their pattern means: the task has an action, every
+# <Command> is the expected program, and the text was not cut (a cut text could hide another command).
+version = "1.1"
+
+[[allow]]
+id = "defender-driver"
+artifact = '^(System event 7045|Security event 4697)$'
+where = { entity = '^MpKsl[0-9a-f]+$', description = '\\ProgramData\\Microsoft\\Windows Defender\\' }
+reason = "Microsoft Defender installs a temporary driver with each definition update."
+
+[[allow]]
+id = "defender-service"
+artifact = '^(System event 7045|Security event 4697)$'
+where = { entity = '^(WinDefend|WdNisSvc|WdFilter|WdNisDrv|WdBoot|MDCoreSvc)$', description = 'Windows Defender|\\drivers\\wd\\' }
+reason = "Microsoft Defender updates its own services."
+
+[[allow]]
+id = "windows-task"
+artifact = '^Security event 4698$'
+where = { TaskName = '^\\Microsoft\\Windows\\', TaskContent = '^(?=[\s\S]*<(Command|ClassId)>)(?![\s\S]*<Command>(?!"?(%windir%|%SystemRoot%|C:\\Windows)\\(?!Temp\\|Tasks\\|Tracing\\|Debug\\))[^<]*</Command>)(?![\s\S]*\[cut: )' }
+reason = "Windows creates and updates its own tasks below \\Microsoft\\Windows, and every command of such a task is a program in the Windows folder."
+
+[[allow]]
+id = "edge-update-task"
+artifact = '^Security event 4698$'
+where = { entity = '^MicrosoftEdgeUpdateTask(Machine|User)', TaskContent = '^(?=[\s\S]*<Command>)(?![\s\S]*<Command>(?!"?C:\\Program Files \(x86\)\\Microsoft\\EdgeUpdate\\MicrosoftEdgeUpdate\.exe"?</)[^<]*</Command>)(?![\s\S]*\[cut: )' }
+reason = "Microsoft Edge creates its update tasks again after an update, and they run only the Edge updater."
+
+[[allow]]
+id = "edge-update-task-baseline"
+artifact = '^New in scheduled tasks$'
+where = { entity = '^MicrosoftEdgeUpdateTask(Machine|User)', value = '^"?C:\\Program Files \(x86\)\\Microsoft\\EdgeUpdate\\MicrosoftEdgeUpdate\.exe"? /' }
+reason = "Microsoft Edge creates its update tasks again after an update, and they run only the Edge updater."
+
+[[allow]]
+id = "edge-update-service"
+artifact = '^(System event 7045|Security event 4697)$'
+where = { entity = '^(edgeupdate|edgeupdatem|MicrosoftEdgeElevationService)$', description = ': [^|]+ \| "?C:\\Program Files( \(x86\))?\\Microsoft\\Edge(Update)?\\' }
+reason = "Microsoft Edge installs its update services from its own program folder."
+
+[[allow]]
+id = "edge-update-service-baseline"
+artifact = '^New in services$'
+where = { entity = '^(edgeupdate|edgeupdatem|MicrosoftEdgeElevationService)$', value = '^"?C:\\Program Files( \(x86\))?\\Microsoft\\Edge(Update)?\\' }
+reason = "Microsoft Edge installs its update services from its own program folder."
+
+[[allow]]
+id = "onedrive-task"
+artifact = '^Security event 4698$'
+where = { entity = '^OneDrive (Reporting|Standalone Update|Startup) Task', TaskContent = '^(?=[\s\S]*<Command>)(?![\s\S]*<Command>(?!"?(%localappdata%|C:\\Users\\[^\\<]+\\AppData\\Local)\\Microsoft\\OneDrive\\[^\\<]+\.exe"?</)[^<]*</Command>)(?![\s\S]*\[cut: )' }
+reason = "OneDrive creates its own tasks for every user, and they run only OneDrive from the user's folder."
+
+[[allow]]
+id = "onedrive-task-baseline"
+artifact = '^New in scheduled tasks$'
+where = { entity = '^OneDrive (Reporting|Standalone Update|Startup) Task', value = '^"?(%localappdata%|C:\\Users\\[^\\]+\\AppData\\Local)\\Microsoft\\OneDrive\\[^\\]+\.exe"?( |$)' }
+reason = "OneDrive creates its own tasks for every user, and they run only OneDrive from the user's folder."
+
+[[allow]]
+id = "onedrive-setup"
+artifact = '^Sysmon event 13$'
+where = { entity = '^OneDrive(Setup)?$', Details = '^"?(C:\\Windows\\SysWOW64\\OneDriveSetup\.exe"? /thfirstsetup|C:\\Users\\[^\\]+\\AppData\\Local\\Microsoft\\OneDrive\\OneDrive\.exe"? /background)$' }
+reason = "Windows starts the OneDrive setup once for every new user, and OneDrive then starts itself at logon."
+
+[[allow]]
+id = "onedrive-setup-baseline"
+artifact = '^New in run keys$'
+where = { entity = '^OneDrive(Setup)?$', value = '^"?(C:\\Windows\\SysWOW64\\OneDriveSetup\.exe"? /thfirstsetup|C:\\Users\\[^\\]+\\AppData\\Local\\Microsoft\\OneDrive\\OneDrive\.exe"? /background)$' }
+reason = "Windows starts the OneDrive setup once for every new user, and OneDrive then starts itself at logon."
+
+[[allow]]
+id = "vmware-tools"
+artifact = '^(System event 7045|Security event 4697)$'
+where = { entity = '^(VMTools|vm3dservice|VGAuthService)$', description = ': [^|]+ \| "?C:\\Program Files\\(Common Files\\)?VMware\\' }
+reason = "VMware Tools installs these services from its own program folder in a virtual machine."
+
+[[allow]]
+id = "sysmon"
+artifact = '^(System event 7045|Security event 4697)$'
+where = { entity = '^(Sysmon64|SysmonDrv)$', description = 'C:\\Windows\\(Sysmon64\.exe|SysmonDrv\.sys)|SysmonDrv\.sys' }
+reason = "Sysmon is part of the lab setup."

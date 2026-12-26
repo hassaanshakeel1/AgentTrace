@@ -1,0 +1,33 @@
+# evidence and results never go into the repository
+evidence/
+cases/
+*.vmdk
+*.vmem
+*.vmsn
+*.vmss
+*.nvram
+
+# generated
+tool/.venv/
+tool/build/
+tool/dist/
+tool/release/
+release/
+cache/
+temp/
+tools/agentdfir/*.exe
+__pycache__/
+*.pyc
+*.egg-info/
+.coverage*
+.hypothesis/
+.pytest_cache/
+.ruff_cache/
+agenttrace_gui.log
+agenttrace_settings.json
+
+# private
+.env
+.env.*
+*.pem
+*.key

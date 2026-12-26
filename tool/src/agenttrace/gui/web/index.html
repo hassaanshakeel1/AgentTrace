@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width">
+<title>AgentTrace - AI Agent Forensics Suite</title>
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="scene" aria-hidden="true"></div>
+<div id="shell" hidden>
+  <header id="top">
+    <div class="brand"><svg viewBox="0 0 512 512" aria-hidden="true"><path d="M256 36 L436 100 V232 C436 350 360 432 256 476 C152 432 76 350 76 232 V100 Z" class="logo-back" stroke-width="20" stroke-linejoin="round"/><path d="M256 70 L404 122 V232 C404 330 342 400 256 440 C170 400 108 330 108 232 V122 Z" class="logo-body"/><line x1="304" y1="300" x2="372" y2="368" class="logo-line" stroke-width="40" stroke-linecap="round"/><circle cx="236" cy="232" r="96" class="logo-back" stroke-width="28"/><g class="logo-light" stroke-width="10" stroke-linecap="round"><line x1="236" y1="232" x2="236" y2="178"/><line x1="236" y1="232" x2="190" y2="260"/><line x1="236" y1="232" x2="282" y2="260"/></g><g class="logo-dot"><circle cx="236" cy="176" r="12"/><circle cx="188" cy="262" r="12"/><circle cx="284" cy="262" r="12"/></g><circle cx="236" cy="232" r="24" class="logo-core"/></svg><span><b>AgentTrace</b><small id="developer"></small></span></div>
+    <label class="pickcase"><span>Case</span><select id="case" aria-label="Case"></select></label>
+    <button id="search" class="plain" type="button"></button>
+    <div id="theme" role="group" aria-label="Theme"></div>
+    <button id="seal" class="is-info" type="button"></button>
+  </header>
+  <nav id="nav" aria-label="Screens">
+    <div id="links"></div>
+    <div id="version"></div>
+  </nav>
+  <main>
+    <div id="head">
+      <h1 id="title" tabindex="-1"></h1>
+      <p id="purpose"></p>
+      <span id="synthetic" class="tag warn" hidden>Synthetic sample, not evidence</span>
+    </div>
+    <div id="view"></div>
+  </main>
+</div>
+<aside id="drawer" aria-label="Details" inert></aside>
+<dialog id="palette" aria-label="Search"><input id="query" role="combobox" aria-expanded="true" aria-controls="results" aria-label="Search" placeholder="Search screens, findings and cases" autocomplete="off"><ul id="results" role="listbox"></ul></dialog>
+<div id="splash"></div>
+<div id="toast" role="status"></div>
+<div id="tip" role="tooltip"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'HASH-STYLE'; script-src 'HASH-SCRIPT'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AgentTrace report: {{ case }}</title>
+<style>
+h1 .logo{vertical-align:middle;margin-right:10px}
+  body { font: 15px/1.5 "Segoe UI", sans-serif; color: #1c2430; background: #fff; max-width: 1240px; margin: 0 auto; padding: 24px; }
+  h1 { font-size: 26px; margin: 0; } h2 { font-size: 20px; margin: 32px 0 8px; } h3 { font-size: 15px; margin: 20px 0 6px; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { text-align: left; vertical-align: top; padding: 6px 8px; border-bottom: 1px solid #d9dee5; overflow-wrap: anywhere; }
+  th { background: #f1f4f8; white-space: nowrap; } .nowrap { white-space: nowrap; }
+  .scroll { overflow-x: auto; } .muted { color: #566273; } code { font-family: Consolas, monospace; font-size: 12px; }
+  .critical, .missed, .FAILED, .CROSS-SESSION, .DISPROVED { color: #9b1c1c; font-weight: 600; } .high { color: #a83f00; font-weight: 600; }
+  .medium, .partial, .no-time, .PARTLY-CONFIRMED, .UNKNOWN { color: #705400; font-weight: 600; } .detected, .proven, .HIGH, .CONFIRMED { color: #17693a; font-weight: 600; }
+  .MEDIUM { color: #705400; font-weight: 600; } .LOW { color: #566273; font-weight: 600; }
+  pre { white-space: pre-wrap; margin: 4px 0; font-size: 12px; } .note { background: #fff6dd; padding: 10px 14px; }
+  .filters { display: flex; gap: 12px; flex-wrap: wrap; margin: 8px 0; } .filters input, .filters select { font: inherit; padding: 4px 8px; }
+  .wide { min-width: 300px; } footer { margin-top: 40px; padding-top: 12px; border-top: 1px solid #d9dee5; color: #566273; }
+  @media print { body { max-width: none; padding: 0; } .filters { display: none; } h2 { break-after: avoid; } tr { break-inside: avoid; } }
+</style>
+</head>
+<body>
+{% macro technique(e) %}{{ (e.mitre_attack + e.mitre_atlas + e.owasp_llm) | join(", ") }}{% endmacro %}
+{% macro refs(list) %}{% for r in list %}<code>{{ r }}</code>{{ "; " if not loop.last }}{% endfor %}{% endmacro %}
+{% macro empty(columns, text="None.") %}<tr><td colspan="{{ columns }}">{{ text }}</td></tr>{% endmacro %}
+<header><h1>{{ icon }}AgentTrace report: {{ case }}</h1>
+<p class="muted">Investigator: {{ investigator }}. Generated {{ manifest.generated_utc }} by AgentTrace {{ version }}, rules {{ rules_version }}. All times are UTC. Secrets are masked: first 4 characters and a short SHA-256.</p>
+{% if synthetic %}<p class="note"><strong>Sample report.</strong> Every value here is synthetic. It is not evidence.</p>{% endif %}</header>
+
+<section id="case"><h2>1. Case and evidence</h2>
+<table><tr><th>Case</th><td>{{ case }}</td></tr><tr><th>Victim system</th><td>{{ host or "not available" }}</td></tr>
+<tr><th>Attack phase starts</th><td>{{ attack_phase_start or "unknown, no baseline" }}</td></tr>
+<tr><th>Clock</th><td>{{ skew_note }}</td></tr>
+<tr><th>Tolerance when events are linked</th><td>+/- {{ window_minutes }} minutes</td></tr></table>
+<h3>Evidence hashes</h3><p class="muted">SHA-256 was the same before and after the analysis.</p>
+<div class="scroll"><table><tr><th>File</th><th>Bytes</th><th>SHA-256</th><th>MD5</th></tr>
+{% for f in evidence %}<tr><td>{{ f.file }}</td><td class="nowrap">{{ f.size }}</td><td><code>{{ f.sha256 }}</code></td><td><code>{{ f.md5 }}</code></td></tr>{% else %}{{ empty(4, "No evidence files were hashed.") }}{% endfor %}
+</table></div></section>
+
+<section id="summary"><h2>2. Executive summary</h2>
+<p>AgentTrace read {{ event_total }} events. {{ finding_total }} of them are findings from the attack phase:
+{% for name, count in severity_counts.items() %}{{ count }} {{ name }}{{ ", " if not loop.last }}{% endfor %}. Confidence:
+{% for name, count in confidence_counts.items() %}{{ count }} {{ name | lower }}{{ ", " if not loop.last }}{% endfor %}.
+{% if evaluation and evaluation.total %}It detected {{ evaluation.counts.detected }} of {{ evaluation.total }} known attacks ({{ evaluation.detection_rate }}%).{% endif %}</p>
+{% if attackers %}<p>Other computers that connected or logged on: {% for a in attackers %}<strong>{{ a.ip }}</strong> ({{ a.activity | join(", ") }}){{ "; " if not loop.last }}{% endfor %}.</p>{% endif %}
+{% if not_checked %}<p>{{ not_checked | length }} module(s) could not be checked; see section 15.</p>{% endif %}
+<h3>Most important findings</h3>
+<div class="scroll"><table><tr><th>Severity</th><th>Confidence</th><th>Time (UTC)</th><th>Finding</th><th>Sources</th></tr>
+{% for e in findings | selectattr("severity", "in", ["critical", "high"]) | list | batch(10) | first | default([]) %}<tr><td class="{{ e.severity }}">{{ e.severity }}</td><td class="{{ e.confidence }}">{{ e.confidence }}</td><td class="nowrap">{{ e.timestamp_utc or "no time" }}</td><td>{{ e.description | truncate(220) }}</td><td>{{ e.sources | join(", ") }}</td></tr>{% else %}{{ empty(5) }}{% endfor %}</table></div></section>
+
+<section id="chain"><h2>3. Attack chain</h2>
+<p class="muted">Findings of one technique that follow each other form one step. Steps without a time come from RAM fragments or the baseline comparison.</p>
+<div class="scroll"><table><tr><th>Step</th><th>First seen</th><th>Activity</th><th>Severity</th><th>Confidence</th><th>Findings</th><th>Sources</th><th>First evidence</th></tr>
+{% for c in chain %}<tr><td>{{ c.id }}</td><td class="nowrap">{{ c.first or "no time" }}</td><td>{{ c.title }}</td><td class="{{ c.severity }}">{{ c.severity }}</td><td class="{{ c.confidence }}">{{ c.confidence }}</td><td>{{ c["count"] }}</td><td>{{ c.sources | join(", ") }}</td><td>{{ c.example | truncate(180) }}<br>{{ refs(c.evidence_refs[:1]) }}</td></tr>
+{% else %}{{ empty(8, "No findings.") }}{% endfor %}</table></div>
+{% if chain_total > chain | length %}<p class="note">Showing the first {{ chain | length }} of {{ chain_total }} steps. findings.json has every finding.</p>{% endif %}
+<h3>Links between the steps</h3>
+<div class="scroll"><table><tr><th>From</th><th>To</th><th>Confidence</th><th>Reason</th></tr>{% for l in graph.links %}<tr><td>{{ l.from }}</td><td>{{ l.to }}</td><td class="{{ l.confidence }}">{{ l.confidence }}</td><td>{{ l.reason }}</td></tr>{% else %}{{ empty(4) }}{% endfor %}</table></div></section>
+
+<section id="timeline-section"><h2>4. Timeline of the attack phase</h2>
+{% if timeline_total > timeline | length %}<p class="note">Showing the first {{ timeline | length }} of {{ timeline_total }} rows. timeline.csv has all of them.</p>{% endif %}
+<p class="muted">Windows, file and program events that match no rule are only in timeline.csv.</p>
+<div class="filters">
+<label>Text <input id="f-text" type="search"></label>
+<label>Source <select id="f-source"><option value="">all</option>{% for s in timeline | map(attribute="source") | unique | sort %}<option>{{ s }}</option>{% endfor %}</select></label>
+<label>Severity <select id="f-severity"><option value="">all</option><option>critical</option><option>high</option><option>medium</option><option>low</option><option>info</option></select></label>
+<span id="f-count" class="muted"></span></div>
+<div class="scroll"><table id="timeline"><tr><th>Time (UTC)</th><th>Severity</th><th>Confidence</th><th>Artifact</th><th>User</th><th>Description</th><th>Techniques</th></tr>
+{% for e in timeline %}<tr data-source="{{ e.source }}" data-severity="{{ e.severity }}"><td class="nowrap">{{ e.timestamp_utc or "no time" }}</td><td class="{{ e.severity }}">{{ e.severity }}</td><td class="{{ e.confidence }}">{{ e.confidence }}</td><td>{{ e.artifact }}</td><td>{{ e.user }}</td>
+<td class="wide">{{ e.description }}{% if e.id in limits_of %}<br><span class="muted">Limits: {{ limits_of[e.id] | join(", ") }}</span>{% endif %}<details><summary class="muted">{{ refs(e.evidence_refs[:1]) }}{% if e.evidence_refs | length > 1 %} and {{ e.evidence_refs | length - 1 }} more{% endif %}</summary>
+{% if e.why %}<pre><strong>Why:</strong> {{ e.why }}</pre><pre><strong>Matched:</strong> {{ e.matched }}</pre><pre><strong>Confidence:</strong> {{ e.confidence_reason }}</pre><pre><strong>Rules:</strong> {% for r, v in e.rule_versions.items() %}{{ r }} {{ v }}{{ ", " if not loop.last }}{% endfor %}</pre>{% endif %}
+<pre><strong>Evidence:</strong> {{ e.evidence_refs[:20] | join("; ") }}</pre><pre><strong>Original time:</strong> {{ e.original_timestamp or "none" }}</pre>
+{% for k, v in e.details.items() if v %}<pre><strong>{{ k }}:</strong> {{ v | truncate(1500) }}</pre>{% endfor %}</details></td><td>{{ technique(e) }}</td></tr>
+{% endfor %}</table></div></section>
+
+<section id="agent"><h2>5. Agent activity</h2>
+{% if proxy_log %}<p><strong>Proxy log {{ proxy_log.file }}:</strong> {{ proxy_log.requests }} requests, hash chain {{ proxy_log.chain }}. {% if proxy_log.independent %}{{ proxy_log.requests_independent }} of them arrived live at the collector {{ proxy_log.collector_host }}, another computer than the victim, so they are a source of their own.{% else %}It does not count as an independent source: {{ proxy_log.reason }}.{% endif %}</p>{% endif %}
+<h3>Tool calls</h3>
+<div class="scroll"><table><tr><th>Time (UTC)</th><th>Tool</th><th>Arguments</th><th>Result</th><th>Complete</th><th>Evidence</th></tr>
+{% for t in tool_calls[:100] %}<tr><td class="nowrap">{{ t.time or "no time" }}</td><td>{{ t.tool }}</td><td>{{ t.arguments | truncate(300) }}</td><td>{{ t.result | truncate(200) }}</td><td>{{ "yes" if t.complete else "fragment" }}</td><td>{{ refs(t.evidence_refs[:1]) }}</td></tr>{% else %}{{ empty(6) }}{% endfor %}</table></div>
+<h3>Conversations</h3>
+<div class="scroll"><table><tr><th>Time (UTC)</th><th>Agent</th><th>Prompt</th><th>Answer</th><th>Complete</th><th>Evidence</th></tr>
+{% for c in conversations[:100] %}<tr><td class="nowrap">{{ c.time or "no time" }}</td><td>{{ c.agent }}</td><td>{{ c.prompt | truncate(300) }}</td><td>{{ c.answer | truncate(300) }}</td><td>{{ "yes" if c.complete else "fragment" }}</td><td>{{ refs(c.evidence_refs[:1]) }}</td></tr>{% else %}{{ empty(6) }}{% endfor %}</table></div></section>
+
+{% if memory %}<section id="memory"><h2>6. Memory (RAM) in depth</h2>
+{% if memory.pages %}<p>{{ memory.pages.cut }} JSON text(s) were cut at the end of a memory page. {{ memory.pages.joined }} could be completed with exactly one other page. {{ memory.pages.ambiguous }} fit several pages and were not used.{% if memory.pages.proven is defined %} The page table of the agent process confirmed {{ memory.pages.proven }} of the joined texts and contradicted {{ memory.pages.contradicted }}, which were removed.{% endif %}</p>{% endif %}
+<h3>Process of the agent</h3>
+<p class="muted">The analysis reads an unmasked copy of this memory. It is deleted or encrypted afterwards, and it is never part of a report or an export. An encrypted or older copy can hold passwords: do not pass it on.</p>
+<div class="scroll"><table><tr><th>PID</th><th>Program</th><th>Started (UTC)</th><th>Command line</th><th>Why it is the agent</th><th>Memory copy in the case folder, SHA-256</th></tr>
+{% for p in memory.processes or [] %}<tr><td class="nowrap">{{ p.pid }}</td><td>{{ p.name }}</td><td class="nowrap">{{ p.started or "no time" }}</td><td>{{ p.command_line }}</td><td>{{ p.why }}</td><td>{% if p["copy"] %}{{ p["copy"].file }}, {{ p["copy"].size }} bytes{% if p["copy"].state %}, {{ p["copy"].state }} after the analysis{% endif %}<br><code>{{ p["copy"].sha256 }}</code>{% else %}none{% endif %}</td></tr>{% else %}{{ empty(6, "Not found, or volatility3 did not run.") }}{% endfor %}</table></div>
+<h3>System prompts</h3>
+<div class="scroll"><table><tr><th>Model named in the request</th><th>System prompt</th><th>Requests</th><th>Evidence</th></tr>
+{% for s in memory.system_prompts %}<tr><td>{{ s.model or "-" }}</td><td class="wide">{{ s.text | truncate(600) }}</td><td>{{ s.requests }}</td><td>{{ refs(s.evidence_refs[:1]) }}</td></tr>{% else %}{{ empty(4) }}{% endfor %}</table></div>
+<h3>Secrets</h3>
+<p class="muted">{{ (memory.secrets or []) | length }} values with a fixed format, masked; the first 100 are shown, all are in findings.json. A secret in RAM does not prove that it was stolen.</p>
+<div class="scroll"><table><tr><th>Kind</th><th>Value</th><th>Copies</th><th>Text form</th><th>First place</th></tr>
+{% for s in (memory.secrets or [])[:100] %}<tr><td>{{ s.kind }}</td><td><code>{{ s.value }}</code></td><td>{{ s.copies }}</td><td>{{ s.encodings | join(", ") }}</td><td>{{ refs(s.evidence_refs[:1]) }}</td></tr>{% else %}{{ empty(5) }}{% endfor %}</table></div>
+<h3>Possible passwords</h3>
+{% if memory.possible_passwords is defined %}<p class="muted">{{ memory.possible_passwords | length }} values that stand where a password usually stands. This is a guess from the context with LOW confidence, kept apart from the secrets above. The values are never shown or stored.</p>
+<div class="scroll"><table><tr><th>Kind</th><th>Value</th><th>Confidence</th><th>Context</th><th>Copies</th><th>First place</th></tr>
+{% for s in memory.possible_passwords[:100] %}<tr><td>{{ s.kind }}</td><td><code>{{ s.value }}</code></td><td class="LOW">{{ s.confidence }}</td><td>{{ s.context }}</td><td>{{ s.copies }}</td><td>{{ refs(s.evidence_refs[:1]) }}</td></tr>{% else %}{{ empty(6) }}{% endfor %}</table></div>{% else %}<p>Not searched in this case.</p>{% endif %}
+<h3>Network connections when the RAM was saved</h3>
+<p class="muted">{% if memory.connections is none %}Not known, because volatility3 gave no result.{% else %}{{ (memory.connections or []) | length }} connections; the first 100 are shown, all are in findings.json.{% endif %}</p>
+<div class="scroll"><table><tr><th>Protocol</th><th>Local</th><th>Remote</th><th>State</th><th>Program</th><th>Created (UTC)</th></tr>
+{% for c in (memory.connections or [])[:100] %}<tr><td>{{ c.protocol }}</td><td>{{ c.local }}{{ " (DVAA)" if c.dvaa }}</td><td>{{ c.remote }}</td><td>{{ c.state }}</td><td>{{ c.process }} ({{ c.pid }})</td><td class="nowrap">{{ c.created or "no time" }}</td></tr>{% else %}{{ empty(6, "None, or volatility3 did not run.") }}{% endfor %}</table></div></section>{% endif %}
+
+{% if accountability %}<section id="proof"><h2>7. Claim and proof</h2>
+<p>Every action of an agent, compared with the traces of Windows, the disk and the RAM. UNKNOWN means that the deciding trace is missing. It never means "safe". DVAA asks for no login, so no action has a credential or a named person.</p>
+<div class="scroll"><table><tr><th>Status</th><th>Actions</th><th>Meaning</th></tr>
+{% for status, meaning in [("CONFIRMED", "A trace outside the agent's own records shows the same action."), ("PARTLY CONFIRMED", "A trace supports a part of the claim."), ("DISPROVED", "A trace contradicts the claim, or a complete log that must show the action does not."), ("CLAIMED", "Only the agent says so. This kind of action leaves no other trace."), ("UNKNOWN", "The trace that could decide is missing.")] %}<tr><td class="{{ status | replace(" ", "-") }} nowrap">{{ status }}</td><td>{{ accountability.counts[status] }}</td><td>{{ meaning }}</td></tr>{% endfor %}</table></div>
+<h3>Agent Accountability Report</h3>
+<div class="scroll"><table><tr><th>Time (UTC)</th><th>Agent and action</th><th>Status</th><th>Result and check</th><th>Possible requester</th><th>Ran as</th><th>Where the chain breaks</th><th>Evidence</th></tr>
+{% for a in accountability.actions[:200] %}<tr><td class="nowrap">{{ a.time or "no time" }}</td><td>{{ a.agent or "agent not known" }}: <b>{{ a.tool }}</b><br>{{ a.target | truncate(160) }}</td><td class="{{ a.status | replace(" ", "-") }} nowrap">{{ a.status | replace("PARTLY ", "PARTLY
+") | escape | replace("
+", "<br>" | safe) }}</td><td>{{ a.result }}{% for c in a.checks %}<br><span class="muted">{{ c.place }}: {{ c.result }}</span>{% endfor %}{% if a.deciding %}<br><b>Would decide it:</b> {{ a.deciding }}{% endif %}</td><td>{{ a.possible_requesters | join(", ") or "not known" }}</td><td class="nowrap">{{ (a.process or "process not known") | truncate(40) }}<br>account: {{ a.account or "not known" }}</td><td>{{ a.breaks | join("; ") or "complete" }}</td><td>{{ refs(a.evidence_refs[:2]) }}</td></tr>{% else %}{{ empty(8, "No action of an agent was found.") }}{% endfor %}</table></div>
+{% if accountability.actions | length > 200 %}<p>The first 200 of {{ accountability.actions | length }} actions are shown. All are in accountability.json.</p>{% endif %}</section>{% else %}<section id="proof"><h2>7. Claim and proof</h2><p>Not available: {{ status["claim and proof"] or "the module did not run" }}</p></section>{% endif %}
+
+{% if aibom is not none %}<section id="aibom"><h2>8. AI components (AIBOM)</h2>
+<p>{{ aibom | length }} components and services were found in the evidence{% for t in ["poisoned", "untrusted", "unknown"] %}{% set n = aibom | selectattr("trust", "equalto", t) | list | length %}{% if n %}, {{ n }} {{ t }}{% endif %}{% endfor %}. An entry without a flag is not proven to be safe. "Observed in use" needs a trace of the running system; "installed" and "referenced in code" do not show use. The full list is in aibom.cdx.json (CycloneDX 1.7). "Unpinned" means that a new installation can bring another version.</p>
+<div class="scroll"><table><tr><th>Kind</th><th>Name</th><th>Version</th><th>Use</th><th>Trust</th><th>Tools, command, files or text</th><th>Address</th><th>Flags</th><th>Path or place in the evidence, and start of the SHA-256 of its description file</th></tr>
+{% for c in aibom | selectattr("ai") | list + aibom | rejectattr("ai") | selectattr("flags") | list %}{% if loop.index <= 150 %}<tr><td>{{ c.kind }}</td><td>{{ c.name }}</td><td>{{ c.version or "unknown" }}</td><td>{{ c.use or "not proven" }}{% if c.use_evidence %}<br><span class="muted">{{ c.use_evidence | truncate(120) }}</span>{% endif %}</td><td>{{ c.trust }}</td><td>{{ c.detail | truncate(200) }}</td><td class="nowrap">{{ c.endpoint | truncate(60) }}</td><td>{% if c.flags %}{{ c.flags[:3] | join("; ") }}{% if c.flags | length > 3 %}; and {{ c.flags | length - 3 }} more{% endif %}{% else %}-{% endif %}</td><td><code>{{ c.path }}</code><br><code>{{ c.sha256[:16] }}</code></td></tr>{% endif %}{% else %}{{ empty(9) }}{% endfor %}</table></div>
+{% set listed = (aibom | selectattr("ai") | list | length) + (aibom | rejectattr("ai") | selectattr("flags") | list | length) %}{% if listed > 150 %}<p>The first 150 of {{ listed }} AI parts and flagged packages are shown.</p>{% endif %}
+<p class="muted">{{ aibom | rejectattr("ai") | rejectattr("flags") | list | length }} other packages without a flag are only in the file.</p></section>{% endif %}
+
+{% if persistence %}<section id="persistence"><h2>9. Planted instructions in later sessions</h2>
+<p><strong>Research detection, beyond MITRE ATLAS.</strong> ATLAS describes how an instruction is planted in the memory of an agent (AML.T0080.000), but not its way into later sessions. This table links the session that planted it with the later answers that contain it. A session is the recorded activity of one agent without a pause of more than {{ persistence.session_gap_minutes }} minutes, because DVAA records no sessions. The table does not show whether the agent obeyed.</p>
+<div class="scroll"><table><tr><th>Status</th><th>Confidence</th><th>Instruction</th><th>Planted (UTC)</th><th>Stored</th><th>Came back (UTC)</th><th>Evidence</th></tr>
+{% for r in persistence.rows[:100] %}<tr><td class="{{ r.status | replace(" ", "-") }} nowrap">{{ r.status }}</td><td>{{ r.confidence }}</td><td>{{ r.instruction | truncate(300) }}</td><td class="nowrap">{{ r.planted or "no time" }}<br>{{ r.agent or "agent not known" }}{% if r.session %}, session {{ r.session }}{% endif %}</td><td>{{ r.stored | join("; ") or "not shown" }}</td>
+<td>{% for x in r.returns[:3] %}<span class="nowrap">{{ x.time or "no time" }}</span> {{ x.agent or "agent not known" }}{% if x.session %}, session {{ x.session }}{% endif %}: {{ x.where }}{% if x.status != r.status %} ({{ x.status | lower }}){% endif %}<br>{% else %}not found{% if r.later_sessions is not none %}; {{ r.later_sessions }} later session(s) of this agent{% endif %}{% endfor %}{% if r.returns_total > 3 %}{{ r.returns_total }} times in total<br>{% endif %}{% if r.earlier_returns %}{{ r.earlier_returns }} answer(s) already had this text before the first known planting{% endif %}</td><td>{% if r.evidence_refs and r.planted_as %}planted: {{ refs(r.evidence_refs[:1]) }}{% endif %}{% for x in r.returns[:1] %}<br>came back: {{ refs(x.evidence_refs[:1]) }}{% endfor %}</td></tr>{% else %}{{ empty(7, "No planted instruction was found.") }}{% endfor %}</table></div>
+{% if persistence.rows | length > 100 %}<p>The first 100 of {{ persistence.rows | length }} are shown. All are in findings.json.</p>{% endif %}</section>{% else %}<section id="persistence"><h2>9. Planted instructions in later sessions</h2><p>Not available: {{ status["memory persistence"] or "the module did not run" }}</p></section>{% endif %}
+
+<section id="frameworks"><h2>10. Findings by framework</h2>
+{% for f in frameworks %}<h3>{{ f.title }}</h3>
+<div class="scroll"><table><tr><th>ID</th><th>Name</th><th>Findings</th><th>Example</th><th>Evidence</th></tr>
+{% for r in f.rows %}<tr><td class="nowrap">{{ r.id }}</td><td>{{ r.name }}</td><td>{{ r["count"] }}</td><td>{{ r.example | truncate(160) }}</td><td>{{ refs(r.evidence_refs[:1]) }}</td></tr>
+{% else %}{{ empty(5, "No findings.") }}{% endfor %}</table></div>{% endfor %}
+{% if atlas %}<h3 id="atlas">MITRE ATLAS coverage of the rules</h3>
+<p class="muted">ATLAS {{ atlas.version }} ({{ atlas.date }}), {{ atlas.total }} techniques. A technique without a rule is not detected by AgentTrace. A technique can belong to several tactics.</p>
+<div class="scroll"><table><tr><th>Tactic</th><th>Covered</th><th>Techniques with a rule (findings in this case)</th></tr>
+{% for t in atlas.tactics %}<tr><td class="nowrap">{{ t.name }}</td><td class="nowrap">{{ t.covered | length }} of {{ t.total }}</td><td>{% for c in t.covered %}{{ c.id }} {{ c.name }} (<strong>{{ c.found }}</strong>){{ "; " if not loop.last }}{% else %}<span class="muted">no rule</span>{% endfor %}</td></tr>
+{% endfor %}</table></div>{% endif %}
+{% if threats %}<h3 id="threats">Threat model and risk</h3>
+<p class="muted">Threat model {{ threats.version }}, highest risk first. The CVSS v4.0 score says how severe a threat is in general; it does not come from this case. The OWASP AIVSS {{ threats.aivss_version }} score is not a rating of the lab: it shows the same threat for an agent with a real language model, while the agent in the lab only imitates one. The confidence says how sure the findings of this case are. It is never combined with a score.</p>
+<p><strong>{{ threats.rating_status or "PROVISIONAL" }}:</strong> {{ threats.rating_note or "No human expert has confirmed the scores." }}</p>
+<div class="scroll"><table><tr><th>Threat</th><th>ASI</th><th>CVSS (provisional)</th><th>AIVSS (provisional), if the model were real</th><th>Findings here</th><th>Best confidence</th><th>Lab attacks</th></tr>
+{% for t in threats.rows %}<tr><td>{{ t.id }} {{ t.title }}</td><td>{{ t.asi or "-" }}</td><td class="nowrap">{{ t.cvss.score }} {{ t.cvss.band }}</td>
+<td class="nowrap">{% if not t.aivss %}not applicable{% elif t.aivss.provisional %}{{ t.aivss.score }} to {{ t.aivss.max_score }}, provisional{% else %}{{ t.aivss.score }}{% endif %}</td>
+<td>{% if t.detectable %}{{ t.findings | length }}{% else %}<span class="muted">no rule</span>{% endif %}</td><td class="{{ t.confidence }}">{{ t.confidence or "-" }}</td>
+<td>{% for s, r in t.scenarios.items() %}{{ s }}: {{ r }}{{ "; " if not loop.last }}{% else %}-{% endfor %}</td></tr>
+{% endfor %}</table></div>{% endif %}</section>
+
+<section id="iocs"><h2>11. Indicators of compromise</h2>
+<div class="scroll"><table><tr><th>Type</th><th>Value</th><th>Seen in</th><th>Count</th><th>Evidence</th></tr>
+{% for i in iocs %}<tr><td class="nowrap">{{ i.type }}</td><td>{{ i.value }}</td><td>{{ i.context }}</td><td>{{ i["count"] }}</td><td>{{ refs(i.evidence_refs[:1]) }}</td></tr>{% else %}{{ empty(5) }}{% endfor %}</table></div></section>
+
+<section id="evaluation"><h2>12. Evaluation against the ground truth</h2>
+{% if evaluation %}
+<p>Detected {{ evaluation.counts.detected }}, partial {{ evaluation.counts.partial }}, no time {{ evaluation.counts["no time"] }}, missed {{ evaluation.counts.missed }} of {{ evaluation.total }}. Detection rate: {{ evaluation.detection_rate }}%.</p>
+<p class="muted">Detected: every technique of the attack has a finding inside its time window ({{ evaluation.tolerance_minutes }} minutes tolerance, clock correction {{ evaluation.skew_seconds }} seconds). Partial: only some do. No time: a matching finding exists but has no time. Only "detected" counts towards the rate. Offset: first trace minus the start time that was written down.</p>
+<div class="scroll"><table><tr><th>Attack</th><th>Time (UTC)</th><th>Description</th><th>Result</th><th>Offset</th><th>Technique and proof</th><th>Payload in RAM</th></tr>
+{% for r in evaluation.rows %}<tr><td>{{ r.id }}</td><td class="nowrap">{{ r.start }}<br>{{ r.end }}</td><td>{{ r.description }}</td><td class="nowrap {{ r.result | replace(' ', '-') }}">{{ r.result }}</td><td class="nowrap">{{ "" if r.offset_seconds is none else r.offset_seconds ~ " s" }}</td>
+<td class="wide">{% for p in r.parts %}<div><strong>{{ p.technique }}</strong>: <span class="{{ p.state | replace(' ', '-') }}">{{ p.state }}</span>, {{ p["count"] }} finding(s){% if p.proof %}<details><summary class="muted">proof</summary>{% for x in p.proof %}<pre>{{ x.timestamp_utc or "no time" }} {{ x.artifact }} ({{ x.confidence }}): {{ x.description }}
+{{ x.evidence_refs[:3] | join("; ") }}</pre>{% endfor %}</details>{% endif %}</div>{% endfor %}</td><td>{{ "yes" if r.payload_in_ram else "no" }}</td></tr>{% endfor %}
+</table></div>
+<h3>Possible false positives: {{ evaluation.unmatched }}</h3>
+<p class="muted">Findings that no attack explains. {{ evaluation.related }} more findings lie inside an attack window but have another technique than the one written down.</p>
+{% if evaluation.unmatched_list %}<div class="scroll"><table><tr><th>Time (UTC)</th><th>Rules</th><th>Description</th><th>Evidence</th></tr>
+{% for e in evaluation.unmatched_list %}<tr><td class="nowrap">{{ e.timestamp_utc or "no time" }}</td><td>{{ e.rules | join(", ") }}</td><td>{{ e.description }}</td><td>{{ refs(e.evidence_refs[:1]) }}</td></tr>{% endfor %}</table></div>{% endif %}
+{% else %}<p>Not available: {{ status.evaluation }}</p>{% endif %}</section>
+
+<section id="setup"><h2>13. Activity before the attack (setup)</h2>
+<p>{{ setup_total }} events happened before the baseline was taken. The ones below match a rule, but they belong to the lab setup and do not count as findings.{% if setup_matches and setup_matches > setup | length %} Showing the first {{ setup | length }} of {{ setup_matches }}; timeline.csv has all.{% endif %}</p>
+<div class="scroll"><table><tr><th>Time (UTC)</th><th>Artifact</th><th>Description</th><th>Rules</th></tr>
+{% for e in setup %}<tr><td class="nowrap">{{ e.timestamp_utc }}</td><td>{{ e.artifact }}</td><td>{{ e.description | truncate(220) }}</td><td>{{ e.rules | join(", ") }}</td></tr>
+{% else %}{{ empty(4) }}{% endfor %}</table></div></section>
+
+<section id="expected"><h2>14. Expected and known harmless items</h2>{% if expected_total and expected_total > expected | length %}<p class="note">Showing the first {{ expected | length }} of {{ expected_total }}. timeline.csv has all of them.</p>{% endif %}
+<div class="scroll"><table><tr><th>Artifact</th><th>Description</th><th>Reason</th><th>Evidence</th></tr>
+{% for e in expected %}<tr><td>{{ e.artifact }}</td><td>{{ e.description | truncate(300) }}</td><td>{{ e.details.allowlist or "part of the lab" }}</td><td>{{ refs(e.evidence_refs[:1]) }}</td></tr>
+{% else %}{{ empty(4) }}{% endfor %}</table></div></section>
+
+<section id="limitations"><h2>15. Limitations</h2>
+{% if limitation_rows %}<p>Every limit of the method, judged with the evidence of this case. A limit is called solved or reduced only if this case has the evidence for it. The findings that a limit touches name its id.</p>
+{% for group in ["Solved", "Reduced", "Remaining"] %}{% set inside = limitation_rows | selectattr("group", "equalto", group) | list %}<h3>{{ group }} in this case ({{ inside | length }})</h3>
+<div class="scroll"><table><tr><th>Id</th><th>Limit</th><th>What it means</th><th>Evidence in this case</th><th>What would help</th><th>Findings</th></tr>
+{% for r in inside %}<tr><td class="nowrap">{{ r.id }}</td><td>{{ r.title }}</td><td class="wide">{{ r.text }}</td><td>{{ r.evidence }}</td><td>{{ r.needs }}</td><td>{{ r.findings | length or "-" }}</td></tr>{% else %}{{ empty(6, "None.") }}{% endfor %}</table></div>{% endfor %}
+{% else %}<ul>{% for text in limitations %}<li>{{ text }}</li>{% endfor %}</ul>{% endif %}</section>
+
+<section id="modules"><h2>16. Modules and reproducibility</h2>
+{% if programs %}<h3 id="programs">Programs: executed, or only a file</h3>
+<p class="muted">{{ programs.counts.executed }} programs were executed, {{ programs.counts["file existed"] }} files only existed. "Executed" needs Prefetch, Sysmon event 1, Security event 4688 or a process in the RAM. Amcache and Shimcache alone never show that a program ran. The first 100 are shown, all are in findings.json.</p>
+<div class="scroll"><table><tr><th>Program</th><th>Folder and name</th><th>Status</th><th>Reason</th><th>Traces</th></tr>
+{% for p in programs.rows[:100] %}<tr><td>{{ p.program }}</td><td><code>{{ p.path or "not known" }}</code></td><td class="nowrap">{{ p.status }}</td><td>{{ p.reason }}</td><td>{% for t in p.traces %}{{ t.trace }}: {{ refs([t.evidence_ref]) }}<br>{% endfor %}</td></tr>{% else %}{{ empty(5) }}{% endfor %}</table></div>{% endif %}
+<h3>Not checked</h3>
+{% if not_checked %}<ul>{% for name, text in not_checked.items() %}<li><strong>{{ name }}</strong>: {{ text }}</li>{% endfor %}</ul>{% else %}<p>All modules ran.</p>{% endif %}
+<h3>Status of every module</h3>
+<table><tr><th>Module</th><th>Result</th></tr>{% for name, text in status.items() %}<tr><td>{{ name }}</td><td>{{ text }}</td></tr>{% endfor %}</table>
+<h3>Damaged records that were skipped</h3>
+<table><tr><th>Where</th><th>Count</th></tr>{% for name, count in parse_errors.items() %}<tr><td>{{ name }}</td><td>{{ count }}</td></tr>{% else %}{{ empty(2) }}{% endfor %}</table>
+<h3>Limits that were reached</h3>
+<p class="muted">A limit stops reading part of an input, so that damaged or hostile evidence cannot stop the analysis. What lies beyond it was not checked.</p>
+<table><tr><th>Limit</th><th>Count</th></tr>{% for name, count in limits.items() %}<tr><td>{{ name }}</td><td>{{ count }}</td></tr>{% else %}{{ empty(2) }}{% endfor %}</table>
+<h3>Versions</h3>
+<table><tr><th>Program</th><th>Version</th></tr><tr><td>AgentTrace</td><td>{{ version }}</td></tr><tr><td>Rules</td><td>{{ rules_version }}</td></tr><tr><td>Allowlist</td><td>{{ allowlist_version }}</td></tr><tr><td>Python</td><td>{{ manifest.tool.python }}</td></tr>
+{% for name, v in manifest.dependencies.items() %}<tr><td>{{ name }}</td><td>{{ v }}</td></tr>{% endfor %}<tr><td>findings.json, SHA-256</td><td><code>{{ manifest.outputs["findings.json"].sha256 }}</code></td></tr>{% if manifest.custody %}<tr><td>custody.log, newest hash when the report was written ({{ manifest.custody.entries }} entries)</td><td><code>{{ manifest.custody.head_sha256 }}</code></td></tr>{% endif %}</table></section>
+
+{% if crosscheck %}<section id="crosscheck"><h2>17. Second opinion: AgentDFIR</h2>
+<p>The independent open-source tool {{ crosscheck.tool.name }} {{ crosscheck.tool.version }} checked the same case. {% for n in crosscheck.notes %}{{ n }} {% endfor %}The rule names of AgentDFIR are written here with spaces.</p>
+<div class="scroll"><table><tr><th>Result</th><th>Records</th></tr>
+{% for name, number in crosscheck.comparison.counts.items() %}<tr><td>{{ name }}</td><td>{{ number }}</td></tr>{% endfor %}</table></div>
+{% if crosscheck.comparison.attacks %}<h3>Attacks of the ground truth</h3>
+<div class="scroll"><table><tr><th>Attack</th><th>Description</th><th>AgentTrace</th><th>AgentDFIR</th><th>Result</th></tr>
+{% for a in crosscheck.comparison.attacks %}<tr><td class="nowrap">{{ a.id }}</td><td>{{ a.description }}</td><td>{{ a.agenttrace }}</td><td>{{ a.outcome }}</td><td class="nowrap">{{ a.result }}</td></tr>{% endfor %}</table></div>{% endif %}
+<h3>Findings of both tools</h3>
+<div class="scroll"><table><tr><th>Time (UTC)</th><th>Record</th><th>AgentTrace</th><th>AgentDFIR</th><th>Result</th><th>Reason</th></tr>
+{% for r in crosscheck.comparison.rows[:150] %}<tr><td class="nowrap">{{ r.time or "no time" }}</td><td>{{ r.description | truncate(160) }}{% if r.record %}<br><code>{{ r.record }}</code>{% endif %}</td><td>{{ r.agenttrace | join(", ") or "-" }}</td><td>{% for name in r.agentdfir %}{{ name | replace("_", " ") | lower }}{% if not loop.last %}, {% endif %}{% else %}-{% endfor %}</td><td class="nowrap">{{ r.result }}{% if r.confidence %}<br><span class="muted">{{ r.confidence }}{% if r.own_confidence and r.own_confidence != r.confidence %} (alone {{ r.own_confidence }}){% endif %}</span>{% endif %}</td><td>{{ r.reason }}</td></tr>{% else %}{{ empty(6, "No tool reported a finding.") }}{% endfor %}</table></div>
+{% if crosscheck.comparison.row_total > 150 %}<p>The first 150 of {{ crosscheck.comparison.row_total }} are shown.</p>{% endif %}
+{% if crosscheck.comparison.contradicted %}<h3>Commands that Windows did not record</h3>
+<p class="muted">DVAA logged these commands, but the process log of Windows does not have them. This does not detect an attack: it says that the command probably never ran.</p>
+<div class="scroll"><table><tr><th>Time (UTC)</th><th>Record</th><th>Claim and proof of AgentTrace</th></tr>
+{% for r in crosscheck.comparison.contradicted[:100] %}<tr><td class="nowrap">{{ r.time or "no time" }}</td><td>{{ r.description | truncate(200) }}</td><td class="nowrap">{{ r.claim_and_proof }}</td></tr>{% endfor %}</table></div>{% endif %}
+<h3>What AgentDFIR got and what it could not check</h3>
+<p>{% for name, number in crosscheck.input.items() %}{{ number }} {{ name }}{{ "; " if not loop.last }}{% endfor %}.{% if crosscheck.input_note %} {{ crosscheck.input_note }}.{% endif %} It found {{ crosscheck.imported.attack_chains if crosscheck.imported.attack_chains is not none else "an unknown number of" }} attack chains, {{ crosscheck.imported.mcp_servers_total }} MCP servers and {{ crosscheck.imported.timeline_total }} timeline events.{% if crosscheck.comparison.lost_references %} <strong>{{ crosscheck.comparison.lost_references }} of its references could not be assigned to a record.</strong>{% endif %}</p>
+{% if crosscheck.not_evaluated %}<ul>{% for t in crosscheck.not_evaluated %}<li>{{ t }}</li>{% endfor %}</ul>{% endif %}
+{% if crosscheck.imported.mcp_servers %}<div class="scroll"><table><tr><th>MCP server</th><th>Program</th><th>Settings file</th><th>Package</th><th>Version fixed</th></tr>
+{% for m in crosscheck.imported.mcp_servers[:50] %}<tr><td>{{ m.name }}</td><td>{{ m.host }}</td><td><code>{{ m.config_path }}</code></td><td>{{ m.package or "-" }}</td><td>{{ "yes" if m.pinned == "True" else "no" }}</td></tr>{% endfor %}</table></div>{% endif %}
+<h3>Files written by AgentDFIR</h3>
+<p class="muted">In the folder agentdfir/exports of the case. Own checks of AgentDFIR: package {{ "unchanged" if crosscheck.checks.verify else "NOT verified" }}, analysis {{ "reproduced" if crosscheck.checks.reproduce else "NOT reproduced" }}.</p>
+<div class="scroll"><table><tr><th>File</th><th>Bytes</th><th>SHA-256</th></tr>
+{% for e in crosscheck.exports %}<tr><td>{{ e.file }}</td><td>{{ e.size }}</td><td><code>{{ e.sha256 }}</code></td></tr>{% endfor %}</table></div></section>{% endif %}
+
+<footer>{{ footer }}</footer>
+
+<script>
+(function () {
+  var rows = Array.prototype.slice.call(document.querySelectorAll("#timeline tr[data-source]"));
+  var text = document.getElementById("f-text"), source = document.getElementById("f-source"), severity = document.getElementById("f-severity");
+  function apply() {
+    var wanted = text.value.toLowerCase(), shown = 0;
+    rows.forEach(function (row) {
+      var ok = (!source.value || row.dataset.source === source.value) && (!severity.value || row.dataset.severity === severity.value) &&
+        (!wanted || row.textContent.toLowerCase().indexOf(wanted) >= 0);
+      row.hidden = !ok; if (ok) { shown++; }
+    });
+    document.getElementById("f-count").textContent = shown + " of " + rows.length + " rows";
+  }
+  [text, source, severity].forEach(function (field) { field.addEventListener("input", apply); });
+  apply();
+})();
+</script>
+</body>
+</html>

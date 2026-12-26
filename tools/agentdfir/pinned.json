@@ -1,0 +1,7 @@
+{
+  "version": "5.8.0",
+  "file": "agentdfir-v5.8.0-windows-amd64.exe",
+  "sha256": "63330d301de49a008da4724a18d2f5fa60b05f9cb19d09e3c183c63564cc8241",
+  "source": "https://github.com/efij/AgentDFIR/releases/tag/v5.8.0",
+  "license": "MIT"
+}

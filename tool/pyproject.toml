@@ -1,0 +1,41 @@
+[project]
+name = "agenttrace"
+version = "1.0.0"
+description = "Forensic analysis of a Windows VM that ran a vulnerable AI agent"
+requires-python = ">=3.11"
+dependencies = ["dissect.target==3.25.1", "jinja2==3.1.6", "typer==0.29.5", "python-docx==1.2.0", "jsonschema==4.26.0"]
+
+[project.optional-dependencies]
+memory = ["volatility3==2.28.2"]
+gui = ["pywebview==6.2.1"]
+dev = ["pytest==9.2.0", "pytest-cov==7.1.0", "pytest-xdist==3.8.0", "hypothesis==6.177.1", "python-evtx==0.8.1", "regipy==6.6.0", "ruff==0.17.8", "bandit==1.9.4", "pip-audit==2.10.1", "pyinstaller==6.22.3", "cvss==3.6"]
+
+[project.scripts]
+agenttrace = "agenttrace.cli:app"
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"agenttrace.report" = ["*.j2"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["tests"]
+markers = ["realdisk: reads the disk of the lab VM (read-only, about 30 seconds)"]
+
+[tool.ruff]
+extend-exclude = ["build", "dist", "release"]
+line-length = 150
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "DTZ", "PTH"]
+ignore = ["S603", "S404"]  # one subprocess call with a fixed argument list; checked by bandit too
+
+[tool.ruff.lint.per-file-ignores]
+"scripts/*" = ["E501", "S603", "D", "S101"]
+"tests/*" = ["S101", "S105", "S106", "E501"]

@@ -1,0 +1,93 @@
+<!--
+  Wide Sysmon configuration for the AgentTrace lab. For Sysmon 15 or newer. FOR THE ISOLATED LAB VM ONLY: it writes much more than
+  a normal configuration. What it still leaves out is listed in sysmon_filtered.md; keep both files in step.
+  onmatch="exclude" with no rules inside records everything of that kind.
+  onmatch="include" with no rules inside records nothing of that kind.
+-->
+<Sysmon schemaversion="4.90">
+  <HashAlgorithms>SHA256</HashAlgorithms>
+  <CheckRevocation>False</CheckRevocation>
+  <EventFiltering>
+    <!-- 1: every process -->
+    <RuleGroup name="" groupRelation="or"><ProcessCreate onmatch="exclude" /></RuleGroup>
+    <!-- 2: changed file creation times -->
+    <RuleGroup name="" groupRelation="or"><FileCreateTime onmatch="exclude" /></RuleGroup>
+    <!-- 3: every network connection -->
+    <RuleGroup name="" groupRelation="or"><NetworkConnect onmatch="exclude" /></RuleGroup>
+    <!-- 5: every process end -->
+    <RuleGroup name="" groupRelation="or"><ProcessTerminate onmatch="exclude" /></RuleGroup>
+    <!-- 6: every driver -->
+    <RuleGroup name="" groupRelation="or"><DriverLoad onmatch="exclude" /></RuleGroup>
+    <!-- 7: loaded libraries, only for the agent and from folders that a user can write to -->
+    <RuleGroup name="" groupRelation="or">
+      <ImageLoad onmatch="include">
+        <Image condition="image">node.exe</Image>
+        <ImageLoaded condition="begin with">C:\Users\</ImageLoaded>
+        <ImageLoaded condition="begin with">C:\Windows\Temp\</ImageLoaded>
+      </ImageLoad>
+    </RuleGroup>
+    <!-- 8: threads started in another process -->
+    <RuleGroup name="" groupRelation="or"><CreateRemoteThread onmatch="exclude" /></RuleGroup>
+    <!-- 9: raw reads of a disk -->
+    <RuleGroup name="" groupRelation="or"><RawAccessRead onmatch="exclude" /></RuleGroup>
+    <!-- 10: access to the memory of the login process and of the agent -->
+    <RuleGroup name="" groupRelation="or">
+      <ProcessAccess onmatch="include">
+        <TargetImage condition="image">lsass.exe</TargetImage>
+        <TargetImage condition="image">node.exe</TargetImage>
+      </ProcessAccess>
+    </RuleGroup>
+    <!-- 11: every new or replaced file, without two noisy Windows services -->
+    <RuleGroup name="" groupRelation="or">
+      <FileCreate onmatch="exclude">
+        <TargetFilename condition="begin with">C:\Windows\SoftwareDistribution\</TargetFilename>
+        <TargetFilename condition="begin with">C:\ProgramData\Microsoft\Windows Defender\</TargetFilename>
+      </FileCreate>
+    </RuleGroup>
+    <!-- 12, 13, 14: registry, only the places that start programs, hold accounts or switch off logging -->
+    <RuleGroup name="" groupRelation="or">
+      <RegistryEvent onmatch="include">
+        <TargetObject condition="contains">\CurrentVersion\Run</TargetObject>
+        <TargetObject condition="contains">\CurrentVersion\Policies\</TargetObject>
+        <TargetObject condition="contains">\CurrentVersion\Winlogon\</TargetObject>
+        <TargetObject condition="contains">\CurrentVersion\Image File Execution Options\</TargetObject>
+        <TargetObject condition="contains">\CurrentVersion\Schedule\TaskCache\</TargetObject>
+        <TargetObject condition="contains">\Explorer\Shell Folders</TargetObject>
+        <TargetObject condition="contains">\Explorer\User Shell Folders</TargetObject>
+        <TargetObject condition="contains">\Active Setup\Installed Components\</TargetObject>
+        <TargetObject condition="contains">\Policies\Microsoft\</TargetObject>
+        <TargetObject condition="contains">\Windows Defender\</TargetObject>
+        <TargetObject condition="contains">\Control\Lsa\</TargetObject>
+        <TargetObject condition="contains">\Terminal Server\</TargetObject>
+        <TargetObject condition="contains">\FirewallPolicy\</TargetObject>
+        <TargetObject condition="contains">\Winevt\Channels\</TargetObject>
+        <TargetObject condition="contains">\SAM\Domains\Account\Users\</TargetObject>
+        <TargetObject condition="end with">\ImagePath</TargetObject>
+        <TargetObject condition="end with">\ServiceDll</TargetObject>
+        <TargetObject condition="contains">\InprocServer32\</TargetObject>
+        <TargetObject condition="contains">\Environment\</TargetObject>
+      </RegistryEvent>
+    </RuleGroup>
+    <!-- 15: hidden second streams of a file -->
+    <RuleGroup name="" groupRelation="or"><FileCreateStreamHash onmatch="exclude" /></RuleGroup>
+    <!-- 17, 18: named pipes -->
+    <RuleGroup name="" groupRelation="or"><PipeEvent onmatch="exclude" /></RuleGroup>
+    <!-- 19, 20, 21: WMI subscriptions -->
+    <RuleGroup name="" groupRelation="or"><WmiEvent onmatch="exclude" /></RuleGroup>
+    <!-- 22: every name lookup -->
+    <RuleGroup name="" groupRelation="or"><DnsQuery onmatch="exclude" /></RuleGroup>
+    <!-- 23: would keep a copy of every deleted file; off, because the copies fill the disk. 26 records the deletion instead. -->
+    <RuleGroup name="" groupRelation="or"><FileDelete onmatch="include" /></RuleGroup>
+    <!-- 25: a process whose memory was replaced -->
+    <RuleGroup name="" groupRelation="or"><ProcessTampering onmatch="exclude" /></RuleGroup>
+    <!-- 26: every deleted file, without the same two services -->
+    <RuleGroup name="" groupRelation="or">
+      <FileDeleteDetected onmatch="exclude">
+        <TargetFilename condition="begin with">C:\Windows\SoftwareDistribution\</TargetFilename>
+        <TargetFilename condition="begin with">C:\ProgramData\Microsoft\Windows Defender\</TargetFilename>
+      </FileDeleteDetected>
+    </RuleGroup>
+    <!-- 29: every new program file -->
+    <RuleGroup name="" groupRelation="or"><FileExecutableDetected onmatch="exclude" /></RuleGroup>
+  </EventFiltering>
+</Sysmon>

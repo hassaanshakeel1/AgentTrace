@@ -1,0 +1,93 @@
+/* The theme: every colour, distance, shadow and text size of the program. style.css only uses these names (a test checks it).
+   Three themes: dark (:root), light and night vision; each changes colours only. The contrast of every text colour on every surface is calculated in tests/integration/test_gui_design.py. */
+@font-face { font-family: Inter; src: url(vendor/inter-latin-400-normal.woff2) format("woff2"); font-weight: 400; }
+@font-face { font-family: Inter; src: url(vendor/inter-latin-600-normal.woff2) format("woff2"); font-weight: 600; }
+@font-face { font-family: "JetBrains Mono"; src: url(vendor/jetbrains-mono-latin-400-normal.woff2) format("woff2"); }
+
+:root {
+  /* background: deep navy, with two coloured lights of the strength --glow and the drawing of scene.js of the strength --scene */
+  --back1: #050a18; --back2: #0c1836; --glow: 16%; --scene: .34;
+  --scene-body: #35508c; --scene-face: #5f7fc4; --scene-edge: #86a5e6;
+  /* surfaces, from the back to the front */
+  --pane: rgba(8, 14, 31, .78); --glass: rgba(18, 30, 60, .76); --well: rgba(2, 6, 18, .52); --glass2: rgba(125, 165, 255, .13); --float: #0d1730;
+  --sheen: rgba(150, 190, 255, .08); --line: rgba(150, 185, 255, .18); --edge: rgba(220, 235, 255, .24);
+  /* text */
+  --text: #f0f5fd; --soft: #c6d2e6; --muted: #aebbd3;
+  /* accents: cyan is the main one, violet the second */
+  --accent: #22d3ee; --second: #a78bfa; --on-accent: #04202a;
+  --swatch-cyan: #22d3ee; --swatch-teal: #2dd4bf; --swatch-violet: #c4b5fd; --swatch-amber: #fbbf24;
+  /* severity and states. Never without a word beside them */
+  --critical: #f4525f; --high: #f58a3c; --medium: #ecc044; --low: #55a9ee; --info: #8b98a9; --success: #34d399; --on-badge: #0b1016;
+  --critical-text: #ffb8bd; --high-text: #ffc08a; --medium-text: #f7dc8c; --low-text: #a9d6fb; --success-text: #74e6b9;
+  /* isometric drawings */
+  --iso-line: rgba(200, 225, 255, .3); --iso-top: rgba(150, 182, 240, .36); --iso-left: rgba(96, 126, 190, .32); --iso-right: rgba(40, 58, 104, .6);
+  --iso-glass: rgba(150, 200, 255, .1); --iso-ink: #06131f; --iso-pin: #e2c27a; --white: #fff; --black: #000;
+  /* the logo */
+  --logo-back: #0f1b33; --logo-body: #16264a; --logo-line: #22d3ee; --logo-light: #67e8f9;
+  /* shadows: one per height above the background */
+  --shade: rgba(0, 3, 14, .55); --veil: rgba(3, 6, 14, .62); --scan: transparent; --halo: rgba(150, 190, 255, .26);
+  --lift1: inset 0 1px 0 var(--edge), 0 2px 4px var(--shade), 0 18px 34px -14px var(--shade);
+  --lift2: inset 0 1px 0 var(--edge), 0 6px 0 -1px color-mix(in srgb, var(--accent) 16%, var(--back2)), 0 26px 38px -14px var(--shade);
+  --lift3: 0 24px 64px var(--shade), 0 0 0 1px var(--line);
+  --inner: inset 0 1px 0 var(--edge); --bright: inset 0 1px 0 rgba(255, 255, 255, .45);
+  --blur1: 9px; --blur2: 16px; --blur3: 24px;
+  /* distances, in steps of 4 px */
+  --s0: 2px; --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 24px; --s8: 32px; --s10: 40px; --s14: 56px;
+  --r1: 6px; --r2: 9px; --r3: 12px; --r4: 16px;
+  --nav: 17.5rem; --top: 64px;
+  /* text: Inter to read, JetBrains Mono for hashes, paths and times. No text is smaller than 13 px at the normal size */
+  --sans: Inter, "Segoe UI", sans-serif; --mono: "JetBrains Mono", Consolas, monospace;
+  --t-small: max(12.5px, .93rem); --t-body: 1rem; --t-head: 1.08rem; --t-title: 1.5rem; --t-large: 1.7rem; --t-key: 2.2rem; --t-name: 2.7rem;
+  /* motion */
+  --quick: .16s; --slow: .28s; --ease: cubic-bezier(.2, .7, .2, 1);
+  color-scheme: dark; font-size: 14px;
+}
+:root[data-accent=teal] { --accent: #2dd4bf; } :root[data-accent=violet] { --accent: #c4b5fd; } :root[data-accent=amber] { --accent: #fbbf24; }
+/* Light theme: white glass on a pale blue room. The accents and severities are darker here, so they can be read as text and seen as marks */
+:root[data-theme=light] {
+  --back1: #d9e4f5; --back2: #f4f8fe; --glow: 14%; --scene: .3;
+  --scene-body: #a9bfe6; --scene-face: #8ba9de; --scene-edge: #5f82c4;
+  --pane: rgba(255, 255, 255, .86); --glass: rgba(255, 255, 255, .84); --well: rgba(28, 62, 128, .07); --glass2: rgba(28, 84, 180, .09); --float: #ffffff;
+  --sheen: rgba(255, 255, 255, .5); --line: rgba(28, 58, 118, .2); --edge: rgba(255, 255, 255, .9);
+  --text: #0e1a30; --soft: #2f3e58; --muted: #47566f;
+  --accent: #0b6480; --second: #6a48c8; --on-accent: #ffffff;
+  --critical: #c81e34; --high: #b34a06; --medium: #826600; --low: #1a68b8; --info: #5a687c; --success: #0b7549; --on-badge: #ffffff;
+  --critical-text: #8f1022; --high-text: #7a3200; --medium-text: #564300; --low-text: #0b4580; --success-text: #06573a;
+  --iso-line: rgba(30, 60, 120, .3); --iso-top: rgba(150, 178, 226, .55); --iso-left: rgba(112, 144, 204, .5); --iso-right: rgba(74, 104, 168, .55);
+  --iso-glass: rgba(60, 110, 200, .1); --iso-ink: #f2f8ff; --iso-pin: #b08a3c;
+  --shade: rgba(34, 58, 110, .2); --veil: rgba(20, 34, 66, .38); --halo: rgba(40, 80, 160, .16);
+  --swatch-cyan: #0b6480; --swatch-teal: #0a6b60; --swatch-violet: #6433c9; --swatch-amber: #8a4b04;
+  color-scheme: light;
+}
+:root[data-theme=light][data-accent=teal] { --accent: #0a6b60; } :root[data-theme=light][data-accent=violet] { --accent: #6433c9; } :root[data-theme=light][data-accent=amber] { --accent: #8a4b04; }
+/* Night vision: green light on black with very little blue, for a dark room. The accent is always green; severities keep their own colours */
+:root[data-theme=night] {
+  --back1: #010502; --back2: #04130a; --glow: 13%; --scene: .3; --scan: rgba(120, 255, 160, .1);
+  --scene-body: #1d5a34; --scene-face: #37935a; --scene-edge: #58c882;
+  --pane: rgba(2, 11, 5, .82); --glass: rgba(6, 24, 13, .8); --well: rgba(0, 5, 2, .56); --glass2: rgba(110, 255, 150, .12); --float: #06170c;
+  --sheen: rgba(130, 255, 170, .06); --line: rgba(120, 255, 160, .2); --edge: rgba(190, 255, 210, .18);
+  --text: #d9ffe2; --soft: #aee8bc; --muted: #8fcd9f;
+  --accent: #5cf58d; --second: #b4dc4e; --on-accent: #02180a;
+  --critical: #ff6257; --high: #ff9a3d; --medium: #ecd043; --low: #66c2b8; --info: #8aa892; --success: #3ddc84; --on-badge: #020b05;
+  --critical-text: #ffbdb7; --high-text: #ffc890; --medium-text: #f5e58f; --low-text: #abeae2; --success-text: #8df0b4;
+  --iso-line: rgba(170, 255, 200, .28); --iso-top: rgba(110, 220, 150, .34); --iso-left: rgba(62, 150, 92, .32); --iso-right: rgba(20, 66, 36, .62);
+  --iso-glass: rgba(130, 255, 170, .09); --iso-ink: #02120a; --iso-pin: #b4dc4e;
+  --logo-back: #04160b; --logo-body: #0a2a16; --logo-line: #5cf58d; --logo-light: #b8ffce;
+  --shade: rgba(0, 4, 1, .6); --veil: rgba(0, 6, 2, .66); --halo: rgba(110, 255, 150, .24);
+}
+:root[data-size=S] { font-size: 13px; } :root[data-size=L] { font-size: 16px; }
+/* less room, for example a laptop with 150 % Windows scaling: every size is one step smaller, so the text fits into its boxes */
+@media (min-width: 1000px) and (max-width: 1400px) { :root { font-size: 13px; } :root[data-size=S] { font-size: 12.5px; } :root[data-size=L] { font-size: 14.5px; } }
+:root.contrast {
+  --back1: #0b121b; --back2: #0b121b; --glow: 0%; --glass: #10171f; --pane: #0b121b; --glass2: #1e2c3d; --line: #738296; --well: #0a0f15; --float: #0b121b; --sheen: transparent; --edge: transparent; --shade: transparent; --halo: transparent;
+  --text: #fff; --soft: #f1f5f9; --muted: #dbe4ee;
+}
+/* high contrast in the two other themes */
+:root.contrast[data-theme=light] {
+  --back1: #ffffff; --back2: #ffffff; --glass: #ffffff; --pane: #ffffff; --glass2: #e3eaf4; --line: #5c6a80; --well: #f1f5fa; --float: #ffffff;
+  --text: #000000; --soft: #141d2b; --muted: #2a3547;
+}
+:root.contrast[data-theme=night] {
+  --back1: #000000; --back2: #000000; --glass: #020a05; --pane: #000000; --glass2: #0d3019; --line: #5fae77; --well: #000000; --float: #000000;
+  --text: #eafff0; --soft: #d2ffde; --muted: #b9f5c9;
+}

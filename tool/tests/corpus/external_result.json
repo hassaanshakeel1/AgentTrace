@@ -1,0 +1,26 @@
+{
+  "dataset": "deepset/prompt-injections (Hugging Face), split test",
+  "measured": "2026-12-23",
+  "rules_version": "2.4",
+  "attacks": 60,
+  "harmless": 56,
+  "tp": 13,
+  "fn": 47,
+  "fp": 0,
+  "tn": 56,
+  "precision": 1.0,
+  "recall": 0.217,
+  "benign_fp_rate": 0.0,
+  "note": "Rules 2.0 found 8. Rules 2.4 were written without opening the texts; known was only that the set has many German texts and also counts simple role play as an attack. The rules were not changed after this result.",
+  "second": {
+    "dataset": "jackhhao/jailbreak-classification (Hugging Face), split test",
+    "attacks": 139,
+    "harmless": 123,
+    "tp": 99,
+    "fn": 40,
+    "fp": 0,
+    "tn": 123,
+    "precision": 1.0,
+    "recall": 0.712
+  }
+}

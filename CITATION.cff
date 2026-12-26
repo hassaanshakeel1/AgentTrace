@@ -1,0 +1,11 @@
+cff-version: 1.2.0
+message: If you use AgentTrace, please cite it.
+title: "AgentTrace: digital forensics for AI agents"
+type: software
+authors:
+  - family-names: Shakeel
+    given-names: Hassaan
+version: 1.0.0
+date-released: 2026-12-26
+license: MIT
+repository-code: https://github.com/hassaanshakeel1/AgentTrace
