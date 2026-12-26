@@ -16,6 +16,7 @@ from agenttrace.core import case as cases
 from agenttrace.gui.api import Api
 folder = Path(sys.argv[1])
 paths.CASES = folder / "cases"
+paths.is_administrator = lambda: False  # a new process, so the fixture of conftest.py does not reach it
 assert not disk.AVAILABLE
 assert not next(r for r in needs.check() if r["name"].startswith("Disk support"))["ok"]
 ram, image = folder / "ram.vmem", folder / "disk.vmdk"

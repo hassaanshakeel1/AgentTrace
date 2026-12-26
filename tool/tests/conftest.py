@@ -11,6 +11,14 @@ from agenttrace.detectors.rules import RuleSet
 FIXTURES = Path(__file__).parent / "fixtures"
 
 
+@pytest.fixture(scope="session", autouse=True)
+def normal_user():
+    """Test machines such as GitHub's run as administrator, where the program refuses to analyse (rule R10, see test_audit.py)."""
+    with pytest.MonkeyPatch.context() as patcher:
+        patcher.setattr(paths, "is_administrator", lambda: False)
+        yield
+
+
 @pytest.fixture(scope="session")
 def rules():
     return RuleSet()

@@ -14,7 +14,8 @@ from agenttrace.report import export
 def test_selftest_command_and_all_formats(tmp_path):
     """Analyse the sample with the real program and export every format."""
     environment = {**os.environ, "AGENTTRACE_HOME": str(tmp_path), "PYTHONIOENCODING": "utf-8"}
-    code = "from agenttrace import sample; import sys; p, e = sample.check_sample(); print(p, e); sys.exit(bool(e))"
+    normal_user = "from agenttrace.core import paths; paths.is_administrator = lambda: False; "  # see normal_user in conftest.py
+    code = normal_user + "from agenttrace import sample; import sys; p, e = sample.check_sample(); print(p, e); sys.exit(bool(e))"
     start = time.perf_counter()
     done = subprocess.run([sys.executable, "-c", code], env=environment, capture_output=True, text=True, check=False)  # noqa: S603
     assert done.returncode == 0, done.stdout + done.stderr
